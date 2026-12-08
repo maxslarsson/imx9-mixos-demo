@@ -9,5 +9,6 @@
   outputs = inputs: {
     formatter = import ./nix/formatter.nix inputs;
     legacyPackages = import ./nix/legacy-packages.nix inputs;
+    overlays = import ./nix/overlays.nix inputs;
   };
 }

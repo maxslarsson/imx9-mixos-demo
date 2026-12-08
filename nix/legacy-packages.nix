@@ -9,6 +9,10 @@ inputs.nixpkgs.lib.genAttrs
     system:
     import inputs.nixpkgs {
       inherit system;
-      overlays = [ inputs.mixos.overlays.default ];
+      config.allowUnfree = true;
+      overlays = [
+        inputs.mixos.overlays.default
+        inputs.self.overlays.default
+      ];
     }
   )
