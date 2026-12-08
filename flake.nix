@@ -1,0 +1,13 @@
+{
+  description = "MixOS demo images for the NXP i.MX93";
+
+  inputs = {
+    mixos.url = "git+https://codeberg.org/jmbaur/mixos";
+    nixpkgs.follows = "mixos/nixpkgs";
+  };
+
+  outputs = inputs: {
+    formatter = import ./nix/formatter.nix inputs;
+    legacyPackages = import ./nix/legacy-packages.nix inputs;
+  };
+}
