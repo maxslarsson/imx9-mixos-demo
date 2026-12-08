@@ -1,5 +1,7 @@
 { inputs, pkgs, ... }:
 {
+  imports = [ ./fit-image.nix ];
+
   nixpkgs.pkgs = import inputs.nixpkgs {
     localSystem = "aarch64-linux";
     crossSystem = {
