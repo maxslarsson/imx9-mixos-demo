@@ -1,6 +1,9 @@
 { inputs, pkgs, ... }:
 {
-  imports = [ ./fit-image.nix ];
+  imports = [
+    ./fit-image.nix
+    ./sd-image.nix
+  ];
 
   nixpkgs.pkgs = import inputs.nixpkgs {
     localSystem = "aarch64-linux";
