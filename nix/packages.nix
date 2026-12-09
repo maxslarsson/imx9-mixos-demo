@@ -27,11 +27,28 @@ let
     "-device virtio-blk-device,drive=sd"
   ];
 
-  # Boots a MixOS configuration's SD image in QEMU, with the serial console in the terminal and no window.
+  screenOptions = [
+    # virtio-gpu and virtio-input need modern virtio-mmio.
+    "-global virtio-mmio.force-legacy=false"
+    "-device virtio-gpu-device,xres=1280,yres=800"
+    "-device virtio-tablet-device"
+    "-device virtio-keyboard-device"
+  ];
+
+  # Boots a MixOS configuration's SD image in QEMU, with a window and touch tablet if withScreen is true.
   mkQemuRunner =
-    pkgs: mixos:
+    pkgs: mixos: withScreen:
     let
-      inherit (pkgs.stdenv.hostPlatform) system;
+      inherit (pkgs.stdenv.hostPlatform) isDarwin system;
+
+      displayOptions =
+        if !withScreen then
+          [ "-display none" ]
+        else if isDarwin then
+          # The kiosk draws no cursor, and Cocoa hides the Mac's.
+          screenOptions ++ [ "-display cocoa,show-cursor=on" ]
+        else
+          screenOptions;
     in
     pkgs.writeShellApplication {
       name = "qemu-run";
@@ -39,11 +56,12 @@ let
         exec ${pkgs.qemu}/bin/qemu-system-aarch64 \
           ${toString accelOptions.${system}} \
           ${toString (bootOptions mixos)} \
-          -display none \
+          ${toString displayOptions} \
           "$@"
       '';
     };
 in
 lib.mapAttrs (_: pkgs: {
-  imx93-base-qemu = mkQemuRunner pkgs mixosConfigurations.imx93-base;
+  imx93-base-qemu = mkQemuRunner pkgs mixosConfigurations.imx93-base false;
+  imx93-lvgl-qemu = mkQemuRunner pkgs mixosConfigurations.imx93-lvgl true;
 }) inputs.self.legacyPackages
