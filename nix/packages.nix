@@ -64,4 +64,5 @@ in
 lib.mapAttrs (_: pkgs: {
   imx93-base-qemu = mkQemuRunner pkgs mixosConfigurations.imx93-base false;
   imx93-lvgl-qemu = mkQemuRunner pkgs mixosConfigurations.imx93-lvgl true;
+  imx93-web-qemu = mkQemuRunner pkgs mixosConfigurations.imx93-web true;
 }) inputs.self.legacyPackages
