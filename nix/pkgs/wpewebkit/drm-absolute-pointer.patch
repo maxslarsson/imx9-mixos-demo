@@ -1,0 +1,53 @@
+--- a/Source/WebKit/WPEPlatform/wpe/drm/WPEDRMSeat.cpp
++++ b/Source/WebKit/WPEPlatform/wpe/drm/WPEDRMSeat.cpp
+@@ -175,6 +175,9 @@
+     case LIBINPUT_EVENT_POINTER_MOTION:
+         handlePointerMotionEvent(libinput_event_get_pointer_event(event));
+         break;
++    case LIBINPUT_EVENT_POINTER_MOTION_ABSOLUTE:
++        handlePointerMotionAbsoluteEvent(libinput_event_get_pointer_event(event));
++        break;
+     case LIBINPUT_EVENT_POINTER_BUTTON:
+         handlePointerButtonEvent(libinput_event_get_pointer_event(event));
+         break;
+@@ -261,6 +264,30 @@
+     double x = std::clamp<double>(m_pointer.x + deltaX, 0, wpe_view_get_width(m_view.get()) * scale);
+     double y = std::clamp<double>(m_pointer.y + deltaY, 0, wpe_view_get_height(m_view.get()) * scale);
+     if (x == m_pointer.x && y == m_pointer.y)
++        return;
++
++    m_pointer.x = x;
++    m_pointer.y = y;
++    wpeViewDRMUpdateCursor(WPE_VIEW_DRM(m_view.get()), m_pointer.x, m_pointer.y);
++
++    GRefPtr<WPEEvent> wpeEvent = adoptGRef(wpe_event_pointer_move_new(WPE_EVENT_POINTER_MOVE, m_view.get(), m_pointer.source, m_pointer.time, modifiers(),
++        m_pointer.x / scale, m_pointer.y / scale, deltaX / scale, deltaY / scale));
++    wpe_view_event(m_view.get(), wpeEvent.get());
++}
++
++void Seat::handlePointerMotionAbsoluteEvent(struct libinput_event_pointer* event)
++{
++    if (!m_view)
++        return;
++
++    m_pointer.time = libinput_event_pointer_get_time(event);
++
++    auto scale = wpe_view_get_scale(m_view.get());
++    double x = libinput_event_pointer_get_absolute_x_transformed(event, wpe_view_get_width(m_view.get()) * scale);
++    double y = libinput_event_pointer_get_absolute_y_transformed(event, wpe_view_get_height(m_view.get()) * scale);
++    double deltaX = x - m_pointer.x;
++    double deltaY = y - m_pointer.y;
++    if (!deltaX && !deltaY)
+         return;
+ 
+     m_pointer.x = x;
+--- a/Source/WebKit/WPEPlatform/wpe/drm/WPEDRMSeat.h
++++ b/Source/WebKit/WPEPlatform/wpe/drm/WPEDRMSeat.h
+@@ -64,6 +64,7 @@
+     enum class DeviceEventType : bool { Added, Removed };
+     void handleDeviceEvent(struct libinput_device*, DeviceEventType);
+     void handlePointerMotionEvent(struct libinput_event_pointer*);
++    void handlePointerMotionAbsoluteEvent(struct libinput_event_pointer*);
+     void handlePointerButtonEvent(struct libinput_event_pointer*);
+     void handlePointerScrollWheelEvent(struct libinput_event_pointer*);
+     void handlePointerScrollContinuousEvent(struct libinput_event_pointer*, WPEInputSource);
