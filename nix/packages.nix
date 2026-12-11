@@ -31,7 +31,6 @@ let
   bootOptions = mixos: [
     # 2G covers both kernels and the FIT at loadAddr.
     "-M virt"
-    "-cpu max"
     "-smp 2"
     "-m 2G"
     # Ctrl-A x quits.
@@ -67,8 +66,14 @@ let
     pkgs.writeShellApplication {
       name = "qemu-run";
       text = ''
+        # QEMU_EMULATE=1 emulates the boards' Cortex-A55 cores instead of running the guest on the host's.
+        if [ "''${QEMU_EMULATE:-0}" = 1 ]; then
+          cpu=(-accel tcg -cpu cortex-a55)
+        else
+          cpu=(${toString accelOptions.${system}} -cpu max)
+        fi
         exec ${pkgs.qemu}/bin/qemu-system-aarch64 \
-          ${toString accelOptions.${system}} \
+          "''${cpu[@]}" \
           ${toString (bootOptions mixos)} \
           ${toString displayOptions} \
           "$@"
