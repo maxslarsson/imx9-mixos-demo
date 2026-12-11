@@ -8,18 +8,18 @@ Linux images for two Variscite i.MX9 boards. Every image boots into the same sma
 | `imx95-*` | Variscite DART-MX95 (NXP i.MX95) | Sonata |
 
 > [!NOTE]
-> Mainline Linux has no driver for the i.MX95's display controller yet, so on the DART-MX95 dev board the UI won't show up out of the box. You get the serial console, and QEMU shows the apps. Ethernet is off on the i.MX95 too, because it sits on PCI, which the shared kernel turns off. I've only booted the i.MX95 images in QEMU.
+> Mainline Linux has no i.MX95 display driver yet, so the UI won't show on the DART-MX95 out of the box. The i.MX95 images have only been run in QEMU.
 
 ## Images
 
-Each board gets all four images, so there are eight SD images. Both boards' images are the same size to within 0.1 MB.
+Each board gets all four images, so there are eight SD images. Both boards' images are within 1.1 MB of each other.
 
 | Image | What it runs | SD image |
 | --- | --- | ---: |
-| `base` | A root shell on the serial console. The other three images build on it. | 39.8 MB |
-| `lvgl` | The LVGL app from `touchscreen-lvgl/`. | 42.9 MB |
-| `web` | The React app from `touchscreen-web/` in WPE WebKit. | 356.5 MB |
-| `qt` | The Qt Quick app from `touchscreen-qt/`. | 339.7 MB |
+| `base` | A root shell on the serial console. The other three images build on it. | 46.1 MB |
+| `lvgl` | The LVGL app from `touchscreen-lvgl/`. | 48.2 MB |
+| `web` | The React app from `touchscreen-web/` in WPE WebKit. | 361.7 MB |
+| `qt` | The Qt Quick app from `touchscreen-qt/`. | 346.0 MB |
 
 All three apps draw straight to the display, with no compositor.
 
@@ -29,6 +29,10 @@ All three apps draw straight to the display, with no compositor.
 
 ## How to run
 
+There are eight configurations, one for each board and image: `imx93-base`, `imx93-lvgl`, `imx93-web`, `imx93-qt`, `imx95-base`, `imx95-lvgl`, `imx95-web`, and `imx95-qt`.
+
+### Flash a board
+
 GitHub Actions builds all eight SD images on every push to `main`. Download one from the [CI runs](https://github.com/maxslarsson/imx9-mixos-demo/actions/workflows/nix.yml) or with `gh`, write it to an SD card, and boot the board from it:
 
 ```sh
@@ -36,19 +40,45 @@ gh run download -n imx93-qt-sd.img
 sudo dd if=imx93-qt-sd.img of=/dev/sdX bs=4M conv=fsync  # /dev/sdX is your SD card
 ```
 
-Without a board, boot any image in QEMU. Each runner is named after its image:
+### Build an SD image
+
+Builds run on aarch64-linux, or on a Mac with a Linux builder. Each one leaves its image in `result/sd.img`.
 
 ```sh
+nix build .#mixosConfigurations.imx93-base.config.system.build.sdImage
+nix build .#mixosConfigurations.imx93-lvgl.config.system.build.sdImage
+nix build .#mixosConfigurations.imx93-web.config.system.build.sdImage
+nix build .#mixosConfigurations.imx93-qt.config.system.build.sdImage
+nix build .#mixosConfigurations.imx95-base.config.system.build.sdImage
+nix build .#mixosConfigurations.imx95-lvgl.config.system.build.sdImage
+nix build .#mixosConfigurations.imx95-web.config.system.build.sdImage
+nix build .#mixosConfigurations.imx95-qt.config.system.build.sdImage
+```
+
+### Boot in QEMU
+
+```sh
+nix run .#imx93-base-qemu
+nix run .#imx93-lvgl-qemu
+nix run .#imx93-web-qemu
 nix run .#imx93-qt-qemu
+nix run .#imx95-base-qemu
+nix run .#imx95-lvgl-qemu
+nix run .#imx95-web-qemu
+nix run .#imx95-qt-qemu
 ```
 
 The app images open a 1280×800 window with a touch tablet, and the serial console stays in your terminal. Press Ctrl-A and then x to quit. QEMU boots a U-Boot built for QEMU, not the board's `flash.bin`.
 
-To build an SD image yourself, use aarch64-linux, or a Mac with a Linux builder. The image ends up in `result/sd.img`.
+### Emulate the Cortex-A55
+
+By default QEMU runs the guest on your machine's own cores, through HVF on a Mac or KVM on Linux. That's fast, but it isn't the CPU the boards have. Set `QEMU_EMULATE=1` to emulate their Cortex-A55 cores in software instead:
 
 ```sh
-nix build .#mixosConfigurations.imx93-qt.config.system.build.sdImage
+QEMU_EMULATE=1 nix run .#imx93-qt-qemu
 ```
+
+The guest then sees only what an A55 has, Armv8.2-A without SVE, and runs several times slower. The Qt app's first Home frame comes about 7 s after the kernel starts, against 1.3 s on the host's cores. It's still not a timing model of the chip, because QEMU doesn't emulate the A55's pipeline or caches. On an x86_64 Linux machine QEMU always emulates, since it can't run Arm code natively.
 
 ## Why Nix
 
@@ -68,16 +98,16 @@ The i.MX93 boots upstream U-Boot. Upstream U-Boot has no DART-MX95, so the i.MX9
 | --- | --- | --- | --- |
 | App | 924 lines of C | 764 lines of TypeScript, 620 of CSS | 1,123 lines of QML, 97 of C++ |
 | Runtime | LVGL 9.6, in a 1.5 MB binary | WPE WebKit (160 MB) and Mesa's llvmpipe (247 MB) | Qt 6.12, 290 MB |
-| SD image | 42.9 MB | 356.5 MB | 339.7 MB |
-| First Home frame after the kernel starts | 0.8 s | 5.1 s | not measured |
-| CPU while tapping, share of one vCPU | 9.9% | 44.0% | not measured |
-| CPU while idle on Home, share of one vCPU | 0.3% | 1.6% | not measured |
+| SD image | 48.2 MB | 361.7 MB | 346.0 MB |
+| First Home frame after the kernel starts | 0.8 s | 3.7 s | 1.3 s |
+| CPU while tapping, share of one vCPU | 9.6% | 39.8% | 6.3% |
+| CPU while idle on Home, share of one vCPU | 0.4% | 0.8% | 0.1% |
 
-WPE's DRM platform can only show GPU buffers, and the i.MX93 has no GPU. So WebKit composites through llvmpipe, which emulates OpenGL on the CPU. That costs about 3 s of shader compiling on every boot, and libLLVM alone is 185 MB.
+WPE's DRM platform can only show GPU buffers, and the i.MX93 has no GPU. So WebKit composites through llvmpipe, which emulates OpenGL on the CPU. llvmpipe compiles its shaders through LLVM on every boot, and libLLVM alone is 185 MB.
 
 Qt needs no GPU. Qt Quick paints on the CPU and Qt's `linuxfb` platform shows each frame in a DRM dumb buffer. The Qt image is big mostly because it uses nixpkgs' desktop Qt, which carries static libraries, tools, and a GTK 3 theme plugin.
 
-The runtime numbers are medians of 5 boots of each i.MX93 image in QEMU on an Apple M2 Max, with 2 vCPUs and 2 GiB of RAM. They count from U-Boot's `Starting kernel`. Read them as a comparison between the apps, not as board numbers.
+The runtime numbers are medians of 5 alternated boots of each i.MX93 image in QEMU on an Apple M2 Max, on the host's cores with 2 vCPUs and 2 GiB of RAM. The first Home frame is the earliest screen capture, taken every 0.2 s, after which the screen stops changing, counted from U-Boot's `Starting kernel`. CPU is the guest's busy time over 10 s, idle or with 8 taps 1.2 s apart. The three apps' ranges don't overlap in any row. Read the numbers as a comparison between the apps, not as board numbers.
 
 ## Repository layout
 
