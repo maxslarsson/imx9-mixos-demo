@@ -17,9 +17,11 @@ jobs:
           - imx93-base
           - imx93-lvgl
           - imx93-web
+          - imx93-qt
           - imx95-base
           - imx95-lvgl
           - imx95-web
+          - imx95-qt
     steps:
       - uses: actions/checkout@v7
       - uses: DeterminateSystems/determinate-nix-action@v3
