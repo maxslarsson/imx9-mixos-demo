@@ -1,92 +1,88 @@
 # imx9-mixos-demo
 
-This repository builds Linux images for two Variscite boards. One is the VAR-SOM-MX93, an NXP i.MX93 module, on the Symphony carrier board. The other is the DART-MX95, an NXP i.MX95 module, on the Sonata carrier board. It uses Nix and [MixOS](https://codeberg.org/jmbaur/mixos), a minimal Linux system built with Nix.
+Linux images for two Variscite i.MX9 boards. Every image boots into the same smart-home touchscreen UI, written three times: in C with [LVGL](https://lvgl.io), as a React app in [WPE WebKit](https://wpewebkit.org), and in [Qt Quick](https://doc.qt.io/qt-6/qtquick-index.html). The images are built with Nix and [MixOS](https://codeberg.org/jmbaur/mixos), a minimal Linux built with Nix.
 
-U-Boot loads `fitImage.itb` from the SD card's FAT partition. The FIT holds a zstd-compressed Linux 7.3 kernel, the device tree, and the initramfs. The initramfs carries the whole system as one erofs image of the Nix store, and the system runs from RAM.
+| Images | System on module | Carrier board |
+| --- | --- | --- |
+| `imx93-*` | Variscite VAR-SOM-MX93 (NXP i.MX93) | Symphony |
+| `imx95-*` | Variscite DART-MX95 (NXP i.MX95) | Sonata |
 
-The i.MX93 boots upstream U-Boot. Upstream U-Boot has no DART-MX95 board, so the i.MX95 boots Variscite's fork, [uboot-imx](https://github.com/varigit/uboot-imx). Its `flash.bin` also carries two Cortex-M33 images built from Variscite's forks. [imx-oei](https://github.com/varigit/imx-oei) trains the DDR at power-on. Its DDR config is for the 8 GB module, and `nix/socs/imx95/imx-oei/package.nix` names the configs for the 4 GB and 16 GB modules. [imx-sm](https://github.com/varigit/imx-sm) is NXP's System Manager, which keeps running and gives Linux the SoC's clocks, power, and pins over SCMI.
+> [!NOTE]
+> Mainline Linux has no driver for the i.MX95's display controller yet, so on the DART-MX95 dev board the UI won't show up out of the box. You get the serial console, and QEMU shows the apps. Ethernet is off on the i.MX95 too, because it sits on PCI, which the shared kernel turns off. I've only booted the i.MX95 images in QEMU.
 
 ## Images
 
-`nix/mixos-configurations/` has one folder per image. Each board has the same three images.
+Each board gets all four images, so there are eight SD images. Both boards' images are the same size to within 0.1 MB.
 
-| i.MX93 image | i.MX95 image | What it runs |
+| Image | What it runs | SD image |
+| --- | --- | ---: |
+| `base` | A root shell on the serial console. The other three images build on it. | 39.8 MB |
+| `lvgl` | The LVGL app from `touchscreen-lvgl/`. | 42.9 MB |
+| `web` | The React app from `touchscreen-web/` in WPE WebKit. | 356.5 MB |
+| `qt` | The Qt Quick app from `touchscreen-qt/`. | 339.7 MB |
+
+All three apps draw straight to the display, with no compositor.
+
+| LVGL | Web | Qt |
 | --- | --- | --- |
-| `imx93-base` | `imx95-base` | A root shell on the serial console. The board's other two images import it. |
-| `imx93-lvgl` | `imx95-lvgl` | The LVGL app from `touchscreen-lvgl/`, drawing straight to the display. |
-| `imx93-web` | `imx95-web` | The React app from `touchscreen-web/` in WPE WebKit, drawing straight to the display without a compositor. `nix/pkgs/wpe-kiosk/kiosk.c` opens it in one fullscreen web view. |
+| ![LVGL Home screen](touchscreen-lvgl/screenshot.png) | ![Web Home screen](touchscreen-web/screenshot.png) | ![Qt Home screen](touchscreen-qt/screenshot.png) |
 
-Mainline Linux 7.3 has no driver for the i.MX95's display controller. On the DART-MX95, neither app gets a display, and only the QEMU runners show them. The i.MX95 images have only been booted in QEMU, not on a DART-MX95.
+## How to run
 
-[LVGL](https://lvgl.io) is a small C library for drawing user interfaces on embedded displays. The LVGL app compiles it into a single binary. [WPE WebKit](https://wpewebkit.org) is WebKit, the browser engine behind Safari, built for embedded devices. It renders web pages full screen with no desktop toolkit or browser window.
+GitHub Actions builds all eight SD images on every push to `main`. Download one from the [CI runs](https://github.com/maxslarsson/imx9-mixos-demo/actions/workflows/nix.yml) or with `gh`, write it to an SD card, and boot the board from it:
 
-Both apps draw the same smart-home touchscreen UI. Each app keeps its own copy of the house renders in its `house` folder.
+```sh
+gh run download -n imx93-qt-sd.img
+sudo dd if=imx93-qt-sd.img of=/dev/sdX bs=4M conv=fsync  # /dev/sdX is your SD card
+```
 
-| LVGL | Web |
-| --- | --- |
-| ![LVGL Home screen](touchscreen-lvgl/screenshot.png) | ![Web Home screen](touchscreen-web/screenshot.png) |
+Without a board, boot any image in QEMU. Each runner is named after its image:
+
+```sh
+nix run .#imx93-qt-qemu
+```
+
+The app images open a 1280×800 window with a touch tablet, and the serial console stays in your terminal. Press Ctrl-A and then x to quit. QEMU boots a U-Boot built for QEMU, not the board's `flash.bin`.
+
+To build an SD image yourself, use aarch64-linux, or a Mac with a Linux builder. The image ends up in `result/sd.img`.
+
+```sh
+nix build .#mixosConfigurations.imx93-qt.config.system.build.sdImage
+```
+
+## Why Nix
+
+I picked Nix because I like it, and because Northwood and Anduril both use it for deterministic builds. Nix pins every input, down to the compiler and NXP's firmware blobs, so a given commit builds the same image on my laptop and in CI.
+
+I tried to keep the Nix plain so that people who don't know Nix can still follow it. Each image is one folder in `nix/mixos-configurations/`, and each package is one `package.nix` file.
+
+## How it boots
+
+U-Boot loads `fitImage.itb` from the SD card's FAT partition. The FIT holds a Linux 7.3 kernel, the device tree, and an initramfs with the whole system as one erofs image of the Nix store, so the system runs from RAM.
+
+The i.MX93 boots upstream U-Boot. Upstream U-Boot has no DART-MX95, so the i.MX95 boots Variscite's [uboot-imx](https://github.com/varigit/uboot-imx) fork, with Variscite's [imx-oei](https://github.com/varigit/imx-oei) for DDR training (set up for the 8 GB module) and NXP's System Manager, [imx-sm](https://github.com/varigit/imx-sm).
+
+## LVGL, WPE, and Qt compared
+
+| | LVGL | WPE | Qt |
+| --- | --- | --- | --- |
+| App | 924 lines of C | 764 lines of TypeScript, 620 of CSS | 1,123 lines of QML, 97 of C++ |
+| Runtime | LVGL 9.6, in a 1.5 MB binary | WPE WebKit (160 MB) and Mesa's llvmpipe (247 MB) | Qt 6.12, 290 MB |
+| SD image | 42.9 MB | 356.5 MB | 339.7 MB |
+| First Home frame after the kernel starts | 0.8 s | 5.1 s | not measured |
+| CPU while tapping, share of one vCPU | 9.9% | 44.0% | not measured |
+| CPU while idle on Home, share of one vCPU | 0.3% | 1.6% | not measured |
+
+WPE's DRM platform can only show GPU buffers, and the i.MX93 has no GPU. So WebKit composites through llvmpipe, which emulates OpenGL on the CPU. That costs about 3 s of shader compiling on every boot, and libLLVM alone is 185 MB.
+
+Qt needs no GPU. Qt Quick paints on the CPU and Qt's `linuxfb` platform shows each frame in a DRM dumb buffer. The Qt image is big mostly because it uses nixpkgs' desktop Qt, which carries static libraries, tools, and a GTK 3 theme plugin.
+
+The runtime numbers are medians of 5 boots of each i.MX93 image in QEMU on an Apple M2 Max, with 2 vCPUs and 2 GiB of RAM. They count from U-Boot's `Starting kernel`. Read them as a comparison between the apps, not as board numbers.
 
 ## Repository layout
 
-- `flake.nix` lists the outputs. Each output is built by the file in `nix/` with the same name.
-- `nix/pkgs/` holds the packages both boards share: NXP's firmware, `linux`, both apps, and the web app's `wpewebkit`, `mesa-swrast` and `wpe-kiosk`.
-- `nix/socs/` has one folder of boot packages per SoC: `arm-trusted-firmware` and `uboot` for both, plus `imx-oei` and `imx-sm` for the i.MX95. Each folder becomes a package set of the same name, `imx93` or `imx95`, that also holds the shared packages.
-- `nix/mixos-configurations/` has the six images. Each board's `base` folder sets its kernel load address, device tree, and `flash.bin`.
-- `nix/packages.nix` defines the QEMU runners and the U-Boot they boot.
-- `touchscreen-lvgl/` and `touchscreen-web/` hold the app sources.
-
-## Build and run
-
-The images build on aarch64-linux. On a Mac, use a Linux builder.
-
-```sh
-nix build .#mixosConfigurations.imx95-lvgl.config.system.build.sdImage
-```
-
-The SD image is `result/sd.img`.
-
-Each configuration has a QEMU runner that boots its SD image through U-Boot:
-
-```sh
-nix run .#imx93-base-qemu
-nix run .#imx93-lvgl-qemu
-nix run .#imx93-web-qemu
-nix run .#imx95-base-qemu
-nix run .#imx95-lvgl-qemu
-nix run .#imx95-web-qemu
-```
-
-The LVGL and web runners open a 1280×800 window with a touch tablet. The serial console stays in the terminal. To quit, press Ctrl-A and then x. The runners boot a U-Boot built for QEMU instead of the board's `flash.bin`, so they don't test the boot firmware.
-
-## Image sizes
-
-Both boards' images measure the same to 0.1 MB.
-
-| | `base` | `lvgl` | `web` |
-| --- | ---: | ---: | ---: |
-| Kernel `Image` | 20.1 MB | 20.1 MB | 20.1 MB |
-| Kernel `Image.zst` in the FIT | 7.0 MB | 7.0 MB | 7.0 MB |
-| erofs store | 19.2 MB | 22.1 MB | 335.8 MB |
-| Initramfs | 22.7 MB | 25.6 MB | 339.3 MB |
-| FIT | 29.8 MB | 32.7 MB | 346.4 MB |
-| SD image | 39.8 MB | 43.0 MB | 356.5 MB |
-
-All images on both boards share one kernel. It starts from the arm64 defconfig, turns off the SoC families, PCI, SATA, and ACPI that the images don't use, and builds with `-Os`. On the i.MX95, turning off PCI also drops the Ethernet, which sits on an internal PCI bus. The config is in `nix/pkgs/linux/package.nix`. Besides the store, the initramfs holds 2.2 MB of kernel modules and the 1.3 MB MixOS `init`. The SD image keeps its first 8 MiB for `flash.bin` and the U-Boot environment. `flash.bin` is 1.3 MB on the i.MX93 and 2.3 MB on the i.MX95, and both fit there. The i.MX95's device tree adds 17 kB to the FIT.
-
-## LVGL versus WPE
-
-| | LVGL | WPE |
-| --- | --- | --- |
-| App | 924 lines of C | 764 lines of TypeScript with React, and 620 lines of CSS |
-| Runtime | LVGL 9.6, built into a 1.5 MB binary | WPE WebKit 2.54.3, 160 MB, with Mesa's llvmpipe, 247 MB |
-| SD image | 43.0 MB | 356.5 MB |
-| First Home frame after the kernel starts | 0.8 s | 5.1 s |
-| CPU while tapping, as a share of one vCPU | 9.9% | 44.0% |
-| CPU while idle on Home, as a share of one vCPU | 0.3% | 1.6% |
-
-WPE WebKit can't draw to DRM on the CPU alone. Its DRM platform only displays GPU (DMA-BUF) buffers. The i.MX93 has no GPU, and mainline Linux can't display anything on the DART-MX95. So on both boards, WebKit composites through Mesa's llvmpipe, which emulates OpenGL on the CPU. This costs speed and size:
-
-- **Slower.** On each boot, llvmpipe compiles its shaders through LLVM before the first Home frame, which takes about 3 s. While tapping, the compositor and llvmpipe's threads use 82% of the web image's CPU.
-- **Larger.** llvmpipe brings LLVM into the image. libLLVM is 185 MB of `mesa-swrast`'s 247 MB, uncompressed.
-
-The runtime figures are medians of 5 alternated boots of each i.MX93 image in QEMU, with 2 vCPUs and 2 GiB of RAM on an Apple M2 Max. The two apps' ranges do not overlap in any runtime row. The first Home frame is the earliest screen capture, taken every 0.2 s, after which Home stops changing. The time counts from U-Boot's `Starting kernel`, because the QEMU runners use a U-Boot built for QEMU that reads the FIT from host memory. CPU is the guest's busy time over 10 s, with 8 taps 1.2 s apart or idle on Home. QEMU uses its own device tree, so the i.MX95 images run the same kernel and apps there. QEMU runs on the Mac's cores, not the boards' Cortex-A55 cores, so read these figures as a comparison of the two apps, not as board figures.
+- `nix/mixos-configurations/` has one folder per image.
+- `nix/pkgs/` has the packages both boards share, including the kernel and the three apps.
+- `nix/socs/` has each SoC's boot firmware.
+- `nix/packages.nix` defines the QEMU runners.
+- `touchscreen-lvgl/`, `touchscreen-web/`, and `touchscreen-qt/` hold the app sources.
