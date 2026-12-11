@@ -5,7 +5,7 @@
   removeReferencesTo,
 }:
 
-# Just Mesa's EGL, GBM and llvmpipe, with libLLVM copied in, so a GPU-less image skips its Vulkan drivers, Python and LLVM's static archives.
+# Just Mesa's EGL, GBM and llvmpipe, with libLLVM copied in, so a CPU-rendered image skips its Vulkan drivers, Python and LLVM's static archives.
 runCommand "mesa-swrast-${mesa.version}"
   {
     nativeBuildInputs = [

@@ -15,10 +15,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   # Building this accepts NXP's EULA on the operator's behalf.
   unpackCmd = "sh $curSrc --auto-accept --force";
 
-  # EdgeLock Enclave firmware for i.MX93 A1 silicon, the first container in flash.bin.
+  # EdgeLock Enclave firmware for i.MX93 A1 and i.MX95 B0, first in flash.bin.
   installPhase = ''
     runHook preInstall
-    install -Dm0644 -t $out mx93a1-ahab-container.img
+    install -Dm0644 -t $out mx93a1-ahab-container.img mx95b0-ahab-container.img
     runHook postInstall
   '';
 

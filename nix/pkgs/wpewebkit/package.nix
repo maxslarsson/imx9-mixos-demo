@@ -53,7 +53,7 @@ clangStdenv.mkDerivation (finalAttrs: {
     hash = "sha256-eHr9Mq4j6sBhYhRlOQ9EpGLodKnrq6C2VSHXI3+opeQ=";
   };
 
-  # The DRM seat drops absolute pointer motion, which only QEMU's tablet sends. The board's FT5206 sends touch events.
+  # The DRM seat drops absolute pointer motion, which only QEMU's tablet sends. The boards' FT5206s send touch events.
   patches = [ ./drm-absolute-pointer.patch ];
 
   nativeBuildInputs = [

@@ -15,10 +15,11 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   # Building this accepts NXP's EULA on the operator's behalf.
   unpackCmd = "sh $curSrc --auto-accept --force";
 
-  # LPDDR4 training firmware that U-Boot's binman links into flash.bin.
+  # DDR training firmware for flash.bin, LPDDR4 for the i.MX93 and LPDDR5 for the i.MX95.
   installPhase = ''
     runHook preInstall
     install -Dm0644 -t $out firmware/ddr/synopsys/lpddr4_{i,d}mem_{1,2}d_v202201.bin
+    install -Dm0644 -t $out firmware/ddr/synopsys/lpddr5_{i,d}mem{,_qb}_v202409.bin
     runHook postInstall
   '';
 

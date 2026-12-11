@@ -45,7 +45,7 @@ writeScriptBin "wpe-kiosk" ''
   ${eudev}/bin/udevadm trigger --action=add --subsystem-match=input
   ${eudev}/bin/udevadm settle --timeout=5
 
-  # The i.MX93 has no GPU, so Skia paints on the CPU and llvmpipe gives WPE's DRM platform its GBM and EGL.
+  # Neither board renders on a GPU, so Skia paints on the CPU and llvmpipe gives WPE its GBM and EGL.
   export WPE_DISPLAY=drm WEBKIT_SKIA_ENABLE_CPU_RENDERING=1
   export __EGL_VENDOR_LIBRARY_FILENAMES=${mesa-swrast}/share/glvnd/egl_vendor.d/50_mesa.json GBM_BACKENDS_PATH=${mesa-swrast}/lib/gbm
   export FONTCONFIG_FILE=${fontsConf} XDG_DATA_DIRS=${mimeData}/share

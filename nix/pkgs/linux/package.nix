@@ -2,7 +2,7 @@ args@{ lib, linux_7_3, ... }:
 let
   inherit (lib.kernel) module no yes;
 
-  # SoC families from arm64 defconfig this board doesn't need.
+  # SoC families from arm64 defconfig neither board needs.
   otherSocFamilies = [
     "ACTIONS"
     "AIROHA"
@@ -49,7 +49,7 @@ let
     "ZYNQMP"
   ];
 in
-# arm64 defconfig plus what MixOS needs, minus hardware this board will never have.
+# arm64 defconfig plus what MixOS needs, minus hardware these images never use.
 linux_7_3.override (old: {
   enableCommonConfig = false;
   autoModules = false;
@@ -61,13 +61,13 @@ linux_7_3.override (old: {
     EROFS_FS_ZIP_LZMA = no;
     EROFS_FS_ZIP_ZSTD = yes;
 
-    # The i.MX93 has no PCIe or SATA, boots from a device tree, and has one memory node.
+    # Unused by these images; PCI off also drops the i.MX95's Ethernet.
     ACPI = no;
     ATA = no;
     NUMA = no;
     PCI = no;
 
-    # The board's MIPI DSI host behind the LCDIF.
+    # The i.MX93 board's MIPI DSI host behind the LCDIF.
     DRM_IMX93_MIPI_DSI = module;
     # QEMU's virtio-mmio display and tablet, loaded by modalias.
     DRM_VIRTIO_GPU = module;

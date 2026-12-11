@@ -2,7 +2,21 @@ inputs:
 let
   inherit (inputs.nixpkgs) lib;
   inherit (inputs.self) mixosConfigurations;
-  uboot = inputs.self.legacyPackages.aarch64-linux.imx93.uboot.qemu;
+
+  # Above both boards' kernels.
+  loadAddr = "0xA0000000";
+
+  # QEMU can't run either board's flash.bin, so this U-Boot boots the FIT.
+  uboot = inputs.self.legacyPackages.aarch64-linux.buildUBoot {
+    defconfig = "qemu_arm64_defconfig";
+    filesToInstall = [ "u-boot.bin" ];
+    extraConfig = ''
+      # CONFIG_BLOBLIST is not set
+      CONFIG_ZSTD=y
+      CONFIG_BOOTCOMMAND="load virtio 0:1 ${loadAddr} fitImage.itb && bootm ${loadAddr} ${loadAddr} ''${fdtcontroladdr}"
+    '';
+    extraMeta.platforms = [ "aarch64-linux" ];
+  };
 
   # Each entry is one QEMU option and its value, written into the runner's command line as is.
   accelOptions = {
@@ -15,7 +29,7 @@ let
   };
 
   bootOptions = mixos: [
-    # 2G covers the kernel at 0x80400000 and the FIT at 0x90000000.
+    # 2G covers both kernels and the FIT at loadAddr.
     "-M virt"
     "-cpu max"
     "-smp 2"
@@ -65,4 +79,7 @@ lib.mapAttrs (_: pkgs: {
   imx93-base-qemu = mkQemuRunner pkgs mixosConfigurations.imx93-base false;
   imx93-lvgl-qemu = mkQemuRunner pkgs mixosConfigurations.imx93-lvgl true;
   imx93-web-qemu = mkQemuRunner pkgs mixosConfigurations.imx93-web true;
+  imx95-base-qemu = mkQemuRunner pkgs mixosConfigurations.imx95-base false;
+  imx95-lvgl-qemu = mkQemuRunner pkgs mixosConfigurations.imx95-lvgl true;
+  imx95-web-qemu = mkQemuRunner pkgs mixosConfigurations.imx95-web true;
 }) inputs.self.legacyPackages

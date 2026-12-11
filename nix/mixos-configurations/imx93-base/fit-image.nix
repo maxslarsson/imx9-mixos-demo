@@ -3,7 +3,7 @@ let
   inherit (config.boot.kernelPackages) kernel;
   # imx93_var_som_defconfig CONFIG_SYS_LOAD_ADDR=0x80400000.
   loadAddr = "0x80400000";
-  # U-Boot unpacks this to loadAddr (CONFIG_ZSTD in nix/pkgs/uboot).
+  # U-Boot unpacks this to loadAddr (CONFIG_ZSTD in nix/socs/imx93/uboot).
   kernelZst = pkgs.runCommand "Image.zst" {
     nativeBuildInputs = [ pkgs.buildPackages.zstd ];
     allowedReferences = [ ];

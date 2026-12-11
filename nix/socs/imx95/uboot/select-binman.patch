@@ -1,0 +1,10 @@
+--- a/arch/arm/mach-imx/imx9/Kconfig
++++ b/arch/arm/mach-imx/imx9/Kconfig
+@@ -267,6 +267,7 @@
+ 
+ config TARGET_IMX95_VAR_DART
+ 	bool "imx95_var_dart"
++	select BINMAN
+ 	select IMX95
+ 
+ config TARGET_IMX943_ORANGEBOX
