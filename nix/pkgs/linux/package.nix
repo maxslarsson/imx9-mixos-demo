@@ -61,11 +61,10 @@ linux_7_3.override (old: {
     EROFS_FS_ZIP_LZMA = no;
     EROFS_FS_ZIP_ZSTD = yes;
 
-    # Unused by these images; PCI off also drops the i.MX95's Ethernet.
+    # Unused by these images.
     ACPI = no;
     ATA = no;
     NUMA = no;
-    PCI = no;
 
     # The i.MX93 board's MIPI DSI host behind the LCDIF.
     DRM_IMX93_MIPI_DSI = module;
