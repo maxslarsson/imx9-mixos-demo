@@ -2,7 +2,7 @@
   description = "MixOS demo images for the NXP i.MX93 and i.MX95";
 
   inputs = {
-    mixos.url = "git+https://codeberg.org/jmbaur/mixos";
+    mixos.url = "git+https://codeberg.org/jmbaur/mixos?shallow=1";
     nixpkgs.follows = "mixos/nixpkgs";
   };
 

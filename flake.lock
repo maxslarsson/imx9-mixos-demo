@@ -27,11 +27,12 @@
         "narHash": "sha256-cI9Bfvyleph50ZDb0/rKWWzIWh+K8D5TTYFjOKIdRlY=",
         "ref": "refs/heads/main",
         "rev": "6790f891f9e2480f8062d4f6ebea3b76a79d9386",
-        "revCount": 428,
+        "shallow": true,
         "type": "git",
         "url": "https://codeberg.org/jmbaur/mixos"
       },
       "original": {
+        "shallow": true,
         "type": "git",
         "url": "https://codeberg.org/jmbaur/mixos"
       }
