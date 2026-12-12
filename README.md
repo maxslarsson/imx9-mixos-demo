@@ -7,9 +7,6 @@ Linux images for two Variscite i.MX9 boards. Every image boots into the same sma
 | `imx93-*` | Variscite VAR-SOM-MX93 (NXP i.MX93) | Symphony |
 | `imx95-*` | Variscite DART-MX95 (NXP i.MX95) | Sonata |
 
-> [!NOTE]
-> Mainline Linux has no i.MX95 display driver yet, so the UI won't show on the DART-MX95 out of the box. The i.MX95 images have only been run in QEMU.
-
 ## Images
 
 Each board gets all four images, so there are eight SD images. Both boards' images are within 1.1 MB of each other.
@@ -19,7 +16,9 @@ Each board gets all four images, so there are eight SD images. Both boards' imag
 | `base` | A root shell on the serial console. The other three images build on it. | 46.1 MB |
 | `lvgl` | The LVGL app from `touchscreen-lvgl/`. | 48.2 MB |
 | `web` | The React app from `touchscreen-web/` in WPE WebKit. | 361.7 MB |
-| `qt` | The Qt Quick app from `touchscreen-qt/`. | 346.0 MB |
+| `qt` | The Qt Quick app from `touchscreen-qt/`. | 346.0 MB\* |
+
+\* With nixpkgs' stock Qt, built for desktops. A trimmed Qt could bring it to about 130 MB, as [explained below](#lvgl-wpe-and-qt-compared).
 
 All three apps draw straight to the display, with no compositor.
 
@@ -98,14 +97,18 @@ The i.MX93 boots upstream U-Boot. Upstream U-Boot has no DART-MX95, so the i.MX9
 | --- | --- | --- | --- |
 | App | 924 lines of C | 764 lines of TypeScript, 620 of CSS | 1,123 lines of QML, 97 of C++ |
 | Runtime | LVGL 9.6, in a 1.5 MB binary | WPE WebKit (160 MB) and Mesa's llvmpipe (247 MB) | Qt 6.12, 290 MB |
-| SD image | 48.2 MB | 361.7 MB | 346.0 MB |
+| SD image | 48.2 MB | 361.7 MB | 346.0 MB\* |
 | First Home frame after the kernel starts | 0.8 s | 3.7 s | 1.3 s |
 | CPU while tapping, share of one vCPU | 9.6% | 39.8% | 6.3% |
 | CPU while idle on Home, share of one vCPU | 0.4% | 0.8% | 0.1% |
 
+\* With nixpkgs' stock Qt. The last paragraph below says how much smaller it could be.
+
 WPE's DRM platform can only show GPU buffers, and the i.MX93 has no GPU. So WebKit composites through llvmpipe, which emulates OpenGL on the CPU. llvmpipe compiles its shaders through LLVM on every boot, and libLLVM alone is 185 MB.
 
 Qt needs no GPU. Qt Quick paints on the CPU and Qt's `linuxfb` platform shows each frame in a DRM dumb buffer. The Qt image is big mostly because it uses nixpkgs' desktop Qt, which carries static libraries, tools, and a GTK 3 theme plugin.
+
+The Qt image could be much smaller. In a test, I copied only the Qt libraries, `linuxfb` plugin, and QML modules the app loads into the image, the way `mesa-swrast` does for Mesa. That cut the SD image from 346 MB to 192 MB, with identical screenshots. Rebuilding qtbase without ICU, glib, D-Bus, OpenGL, and its network libraries would cut more, to about 130 MB by my estimate. A static Qt built against musl and linked into the app could get near 80 MB. I left all of this out to keep the Nix simple.
 
 The runtime numbers are medians of 5 alternated boots of each i.MX93 image in QEMU on an Apple M2 Max, on the host's cores with 2 vCPUs and 2 GiB of RAM. The first Home frame is the earliest screen capture, taken every 0.2 s, after which the screen stops changing, counted from U-Boot's `Starting kernel`. CPU is the guest's busy time over 10 s, idle or with 8 taps 1.2 s apart. The three apps' ranges don't overlap in any row. Read the numbers as a comparison between the apps, not as board numbers.
 
