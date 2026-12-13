@@ -1,4 +1,5 @@
 name: CI
+
 on:
   pull_request:
   push:
@@ -7,9 +8,14 @@ on:
     tags:
       - v*
   workflow_dispatch:
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   changes:
     runs-on: ubuntu-latest
@@ -18,9 +24,9 @@ jobs:
     outputs:
       build: ${{ github.event_name != 'pull_request' || steps.filter.outputs.build == 'true' }}
     steps:
-      - uses: dorny/paths-filter@v4
-        id: filter
+      - id: filter
         if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@v4
         with:
           predicate-quantifier: every
           filters: |
@@ -29,12 +35,12 @@ jobs:
               - '!.github/**'
               - '!README.md'
               - '!.gitignore'
+
   sd-image:
     needs: changes
+    if: needs.changes.outputs.build == 'true'
     # The board config hardcodes localSystem = "aarch64-linux".
     runs-on: ubuntu-26.04-arm
-    permissions:
-      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -47,29 +53,35 @@ jobs:
           - imx95-lvgl
           - imx95-web
           - imx95-qt
-    # A job-level if would skip the matrix and leave the eight required checks unreported.
     steps:
       - uses: actions/checkout@v7
-        if: needs.changes.outputs.build == 'true'
+
       - uses: DeterminateSystems/determinate-nix-action@v3
-        if: needs.changes.outputs.build == 'true'
+
       - uses: DeterminateSystems/magic-nix-cache-action@v15
-        if: needs.changes.outputs.build == 'true'
         with:
           # No FlakeHub account.
           use-flakehub: false
           use-gha-cache: true
+
       - run: nix build --print-build-logs .#mixosConfigurations.${{ matrix.config }}.config.system.build.sdImage
-        if: needs.changes.outputs.build == 'true'
+
       - run: cp -L result/sd.img ${{ matrix.config }}-sd.img
-        if: needs.changes.outputs.build == 'true'
-      # Download an image with: gh run download -n imx93-lvgl-sd.img
+
       - uses: actions/upload-artifact@v7
-        if: needs.changes.outputs.build == 'true'
         with:
           path: ${{ matrix.config }}-sd.img
           archive: false
           if-no-files-found: error
+
+  ci-passed:
+    needs: [changes, sd-image]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+
   release:
     needs: sd-image
     if: github.ref_type == 'tag'
@@ -81,6 +93,7 @@ jobs:
         with:
           path: images
           merge-multiple: true
+
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
