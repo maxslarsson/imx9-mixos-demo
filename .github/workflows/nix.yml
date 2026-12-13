@@ -7,6 +7,10 @@ on:
     tags:
       - v*
   workflow_dispatch:
+# A new push to a PR cancels that PR's older run. Other runs never share a group.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 jobs:
   sd-image:
     # The board config hardcodes localSystem = "aarch64-linux".
