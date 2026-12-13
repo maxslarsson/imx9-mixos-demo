@@ -32,10 +32,10 @@ There are eight configurations, one for each board and image: `imx93-base`, `imx
 
 ### Flash a board
 
-GitHub Actions builds all eight SD images on every push to `main`. Download one from the [CI runs](https://github.com/maxslarsson/imx9-mixos-demo/actions/workflows/nix.yml) or with `gh`, write it to an SD card, and boot the board from it:
+Each release on the [Releases page](https://github.com/maxslarsson/imx9-mixos-demo/releases) has all eight SD images. Download one from the [latest release](https://github.com/maxslarsson/imx9-mixos-demo/releases/latest), write it to an SD card, and boot the board from it:
 
 ```sh
-gh run download -n imx93-qt-sd.img
+curl -LO https://github.com/maxslarsson/imx9-mixos-demo/releases/latest/download/imx93-qt-sd.img
 sudo dd if=imx93-qt-sd.img of=/dev/sdX bs=4M conv=fsync  # /dev/sdX is your SD card
 ```
 
