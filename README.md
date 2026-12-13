@@ -39,7 +39,7 @@ curl -LO https://github.com/maxslarsson/imx9-mixos-demo/releases/latest/download
 sudo dd if=imx93-qt-sd.img of=/dev/sdX bs=4M conv=fsync  # /dev/sdX is your SD card
 ```
 
-Each release on the [Releases page](https://github.com/maxslarsson/imx9-mixos-demo/releases) has all eight SD images. Pushing a tag that starts with `v`, such as `v0.1.0`, publishes a release. GitHub Actions also builds the eight images on every push to `main`. For a commit newer than the latest release, download them from the [CI runs](https://github.com/maxslarsson/imx9-mixos-demo/actions/workflows/nix.yml).
+Each release on the [Releases page](https://github.com/maxslarsson/imx9-mixos-demo/releases) has all eight SD images. GitHub Actions also builds the eight images on every push to `main`. For a commit newer than the latest release, download them from the [CI runs](https://github.com/maxslarsson/imx9-mixos-demo/actions/workflows/nix.yml).
 
 ### Build an SD image
 
