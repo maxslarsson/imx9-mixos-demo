@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+    tags:
+      - v*
   workflow_dispatch:
 jobs:
   sd-image:
@@ -39,3 +41,24 @@ jobs:
           path: ${{ matrix.config }}-sd.img
           archive: false
           if-no-files-found: error
+  release:
+    needs: sd-image
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: images
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null; then
+            gh release upload "$TAG" --clobber images/*.img
+          else
+            gh release create "$TAG" --generate-notes images/*.img
+          fi
